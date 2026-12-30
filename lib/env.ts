@@ -28,6 +28,7 @@ const envSchema = z.object({
 
   WORKER_PREFETCH: z.coerce.number().int().min(1).max(100).default(10),
   WORKER_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
+  WORKER_SENDING_TIMEOUT_MS: z.coerce.number().int().min(10_000).default(300_000),
   SCHEDULER_INTERVAL_MS: z.coerce.number().int().min(1000).default(30000),
   OUTBOX_SWEEP_INTERVAL_MS: z.coerce.number().int().min(1000).default(30000),
 });
