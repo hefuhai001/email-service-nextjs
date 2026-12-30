@@ -56,7 +56,7 @@ export async function enqueuePendingMessage(messageId: string, priority = 0): Pr
   if (updated.count > 0) {
     await recordEmailEvent(messageId, "queued");
   }
-  return true;
+  return updated.count > 0;
 }
 
 async function replayExisting(
@@ -77,7 +77,7 @@ function decodeBase64Attachment(contentBase64: string, index: number): Buffer {
   const cleaned = contentBase64
     .replace(/^data:[^;]+;base64,/, "")
     .replace(/\s+/g, "");
-  if (cleaned.length === 0 || cleaned.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(cleaned)) {
+  if (cleaned.length === 0 || cleaned.length % 4 !== 0 || !/^[A-Za-z0-9+/-]+={0,2}$/.test(cleaned)) {
     throw new EmailServiceError(`Attachment #${index + 1} is not valid base64`, 400);
   }
   return Buffer.from(cleaned, "base64");
