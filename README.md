@@ -145,7 +145,7 @@ pnpm smtp:sink      # 本地 SMTP 测试收信（若没有 Mailpit）
 
 两种方式（数据库配置优先于环境变量）：
 
-1. **后台「SMTP 设置」页面**（推荐）：填写 SMTP 服务器、端口、加密方式、邮箱账号、密码/授权码、发件人名称/邮箱、Reply-To，可先点「测试 SMTP 连接」验证再保存。密码使用 `ENCRYPTION_KEY` 进行 AES-256-GCM 加密存储，页面不会回显。
+1. **后台「SMTP 设置」页面**（推荐）：填写 SMTP 服务器、端口、SSL/TLS 加密方式（启用 SSL/TLS / STARTTLS / 不加密）、邮箱账号、密码/授权码、发件人名称/邮箱、Reply-To。页面顶部展示当前生效配置及来源（数据库 / 环境变量），可点击「测试 SMTP 连接」校验认证，也可填写测试收件人点击「发送测试邮件」立即真实发送一封并返回 SMTP 结果。密码使用 `ENCRYPTION_KEY` 进行 AES-256-GCM 加密存储，页面不会回显。
 2. **环境变量**：`SMTP_HOST`、`SMTP_PORT`、`SMTP_SECURE`（`true` → SSL/TLS，`false` 且端口 587 → STARTTLS，其余 → 不加密）、`SMTP_USER`、`SMTP_PASS`、`MAIL_FROM_EMAIL`、`MAIL_FROM_NAME`。仅当数据库中还没有 SMTP 配置时作为默认值 / 回退值。
 
 常见配置：
@@ -299,11 +299,11 @@ curl -X POST http://localhost:3000/api/v1/emails \
 | 概览 | `/` | 发送记录总数、近 24 小时发送量、已送达、失败数、处理中/定时数量、最近 8 条记录、RabbitMQ 各队列积压与消费者数 |
 | 发送记录 | `/messages` | 按状态/主题/ID 筛选、分页、状态徽章 |
 | 发送详情 | `/messages/[id]` | 完整字段、状态时间线、HTML 预览（sandbox）、纯文本、附件列表、错误信息、重发/取消/重新入队 |
-| 模板 | `/templates` | 列表、新建、编辑、变量定义、预览、测试发送、发布（生成版本快照）/转为草稿/删除 |
+| 模板 | `/templates` | 列表、新建、编辑、变量定义、预览、测试发送（同步调用 SMTP 并返回真实结果）、发布（生成版本快照）/转为草稿/删除 |
 | 死信队列 | `/dead-letters` | 失败记录列表与原因、重新入队、清空 RabbitMQ 死信队列、队列统计 |
 | 抑制名单 | `/suppressions` | 手动添加/移除，自动接收退信与投诉地址 |
 | API Key | `/api-keys` | 创建（明文仅展示一次，可复制）、设置有效期、吊销、最近使用时间 |
-| SMTP 设置 | `/settings` | 配置 SMTP 服务器/端口/加密/账号/密码/发件人/Reply-To，测试连接并保存 |
+| SMTP 设置 | `/settings` | 当前生效配置概览，配置 SMTP 服务器/端口/SSL-TLS 加密方式/账号/密码/发件人/Reply-To，测试连接、发送测试邮件并保存 |
 
 角色：`ADMIN`（全部权限）、`OPERATOR`（可读写）、`VIEWER`（只读，写操作会被拒绝）。
 
@@ -320,7 +320,7 @@ pnpm e2e:send      # 模板发信、幂等、原始 HTML + 附件、定时发送
 pnpm e2e:retry     # 451 临时失败 → 重试 → 耗尽进入死信队列 → 恢复 SMTP 后重放成功；抑制名单拦截
 ```
 
-`e2e:retry` 会临时修改数据库中的 SMTP 设置指向内置的失败 SMTP 服务（端口 2526），结束时自动恢复原配置。
+`pnpm e2e:send` 与 `pnpm e2e:retry` 会临时修改数据库中的 SMTP 设置指向本地测试收信（`127.0.0.1:1025`）或内置失败 SMTP 服务（端口 2526），结束时自动恢复原配置，不会影响你已保存的真实 SMTP 设置。
 
 ## 生产部署
 

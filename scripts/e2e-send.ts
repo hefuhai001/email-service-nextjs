@@ -113,6 +113,30 @@ async function main() {
   });
   const token = key.plaintext;
   const marker = randomUUID().slice(0, 8);
+  const originalSmtp = await prisma.smtpSetting.findUnique({ where: { id: 1 } });
+
+  await prisma.smtpSetting.upsert({
+    where: { id: 1 },
+    create: {
+      id: 1,
+      host: "127.0.0.1",
+      port: 1025,
+      security: "NONE",
+      username: "",
+      passwordEnc: "",
+      fromName: "Email Service",
+      fromEmail: "noreply@example.com",
+    },
+    update: {
+      host: "127.0.0.1",
+      port: 1025,
+      security: "NONE",
+      username: "",
+      passwordEnc: "",
+      fromName: "Email Service",
+      fromEmail: "noreply@example.com",
+    },
+  });
 
   try {
     // 1. Template email
@@ -296,6 +320,25 @@ async function main() {
 
     console.log("[e2e] ALL PASSED");
   } finally {
+    if (originalSmtp) {
+      await prisma.smtpSetting
+        .update({
+          where: { id: 1 },
+          data: {
+            host: originalSmtp.host,
+            port: originalSmtp.port,
+            security: originalSmtp.security,
+            username: originalSmtp.username,
+            passwordEnc: originalSmtp.passwordEnc,
+            fromName: originalSmtp.fromName,
+            fromEmail: originalSmtp.fromEmail,
+            replyTo: originalSmtp.replyTo,
+          },
+        })
+        .catch(() => undefined);
+    } else {
+      await prisma.smtpSetting.delete({ where: { id: 1 } }).catch(() => undefined);
+    }
     await prisma.apiKey.delete({ where: { id: apiKeyRecord.id } }).catch(() => undefined);
     await prisma.$disconnect();
   }

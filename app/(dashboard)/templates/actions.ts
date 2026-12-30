@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireWriter } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
-import { EmailServiceError, submitEmail } from "@/lib/email/service";
+import { EmailServiceError, sendEmailDirect } from "@/lib/email/service";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { parseVariableDefs, renderTemplate, TemplateRenderError } from "@/lib/mailer/render";
 import { templateInputSchema, type TemplateInput } from "@/lib/validation/email";
@@ -151,15 +151,16 @@ export async function testSendTemplateAction(
       },
       buildSampleVariables(parsed.data),
     );
-    const result = await submitEmail({
+    const message = await sendEmailDirect({
       to: [recipient],
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      metadata: { test: true, source: "template-test-send" },
     });
     return {
-      success: "测试邮件已提交发送",
-      testMessageId: result.message.id,
+      success: "测试邮件已发送成功（SMTP 服务器已接受）",
+      testMessageId: message.id,
     };
   } catch (err) {
     if (err instanceof TemplateRenderError) return { error: err.message };

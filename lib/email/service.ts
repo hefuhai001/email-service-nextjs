@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 import type { EmailEvent, EmailMessage, Prisma } from "@/lib/generated/prisma/client";
 import { logger } from "@/lib/logger";
+import { getMailProvider } from "@/lib/mailer";
 import { getSmtpConfig } from "@/lib/mailer/config";
 import { renderTemplate, stripHtml, TemplateRenderError } from "@/lib/mailer/render";
 import { publishEmailSend } from "@/lib/queue/publisher";
@@ -233,6 +234,100 @@ export async function submitEmail(
   }
 
   return { message, idempotent: false };
+}
+
+export interface DirectSendInput {
+  to: string[];
+  subject: string;
+  html?: string;
+  text?: string;
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * Synchronously sends an email through the configured SMTP server and records
+ * the result. Used for "test send" flows where the caller needs the real SMTP
+ * outcome instead of a queued status.
+ */
+export async function sendEmailDirect(input: DirectSendInput): Promise<EmailMessage> {
+  const smtp = await getSmtpConfig();
+  const messageId = randomUUID();
+  await prisma.emailMessage.create({
+    data: {
+      id: messageId,
+      fromName: smtp.fromName,
+      fromEmail: smtp.fromEmail,
+      replyTo: smtp.replyTo ?? null,
+      to: input.to,
+      subject: input.subject,
+      html: input.html ?? null,
+      text: input.text ?? null,
+      status: "SENDING",
+      attempts: 1,
+      maxAttempts: 1,
+      metadata: input.metadata ? (input.metadata as Prisma.InputJsonValue) : undefined,
+      events: { create: { type: "created", detail: { direct: true } } },
+    },
+  });
+
+  try {
+    const { provider } = await getMailProvider();
+    const domain = smtp.fromEmail.split("@")[1] || "localhost";
+    const result = await provider.send({
+      fromName: smtp.fromName,
+      fromEmail: smtp.fromEmail,
+      replyTo: smtp.replyTo,
+      to: input.to,
+      subject: input.subject,
+      html: input.html,
+      text: input.text,
+      messageId: `<${messageId}@${domain}>`,
+    });
+    return prisma.emailMessage.update({
+      where: { id: messageId },
+      data: {
+        status: "SENT",
+        sentAt: new Date(),
+        provider: "smtp",
+        providerMessageId: result.providerMessageId,
+        lastError: null,
+        events: {
+          create: {
+            type: "sent",
+            detail: {
+              providerMessageId: result.providerMessageId,
+              accepted: result.accepted,
+              rejected: result.rejected,
+              response: result.response ?? null,
+              direct: true,
+            } as Prisma.InputJsonValue,
+          },
+        },
+      },
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    await prisma.emailMessage.update({
+      where: { id: messageId },
+      data: {
+        status: "FAILED",
+        failedAt: new Date(),
+        lastError: message.slice(0, 2000),
+        events: {
+          create: {
+            type: "failed",
+            detail: {
+              attempt: 1,
+              error: message.slice(0, 2000),
+              direct: true,
+              retryable: (err as { retryable?: boolean }).retryable,
+            } as Prisma.InputJsonValue,
+          },
+        },
+      },
+    });
+    throw new EmailServiceError(`SMTP 发送失败：${message}`, 502);
+  }
 }
 
 export async function resendEmail(id: string): Promise<EmailMessage> {

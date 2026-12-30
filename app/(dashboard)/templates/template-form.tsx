@@ -290,7 +290,7 @@ export function TemplateForm({
           </div>
         </div>
         <p className="mt-2 text-[11px] text-slate-400">
-          预览与测试发送使用变量的“默认值”作为示例值，未填写时使用“示例变量名”
+          预览与测试发送使用变量的“默认值”作为示例值，未填写时使用“示例变量名”；测试发送会立即通过当前 SMTP 配置发送并返回真实结果
         </p>
 
         {saveState.error ? (
@@ -315,8 +315,8 @@ export function TemplateForm({
         ) : null}
         {testState.testMessageId ? (
           <p className="mt-3 rounded-lg bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700 ring-1 ring-emerald-100">
-            测试邮件已提交，消息 ID：
-            <span className="font-mono">{testState.testMessageId}</span>，可在“发送记录”中查看进度。
+            测试邮件已发送成功（SMTP 服务器已接受），消息 ID：
+            <span className="font-mono">{testState.testMessageId}</span>，可在“发送记录”中查看详情。
           </p>
         ) : null}
       </div>

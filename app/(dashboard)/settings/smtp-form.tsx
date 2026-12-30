@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import {
   saveSmtpSettingsAction,
+  sendTestEmailAction,
   testSmtpConnectionAction,
   type SettingsState,
 } from "./actions";
@@ -36,9 +37,13 @@ export function SmtpForm({
     testSmtpConnectionAction,
     {},
   );
+  const [sendTestState, sendTestAction, sendTestPending] = useActionState<
+    SettingsState,
+    FormData
+  >(sendTestEmailAction, {});
 
-  const error = saveState.error ?? testState.error;
-  const success = saveState.success ?? testState.success;
+  const error = saveState.error ?? testState.error ?? sendTestState.error;
+  const success = saveState.success ?? testState.success ?? sendTestState.success;
 
   return (
     <form action={saveAction} className="space-y-5">
@@ -216,6 +221,36 @@ export function SmtpForm({
               className={inputClass}
             />
           </div>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-1 text-sm font-semibold text-slate-800">发送测试邮件</h2>
+        <p className="mb-3 text-xs text-slate-500">
+          使用上方填写的 SMTP 服务器、端口与 SSL/TLS 加密方式立即发送一封测试邮件，并返回真实发送结果（无需先保存）
+        </p>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-56 flex-1">
+            <label htmlFor="testRecipient" className="mb-1.5 block text-sm font-medium text-slate-700">
+              测试收件人邮箱
+            </label>
+            <input
+              id="testRecipient"
+              name="testRecipient"
+              type="email"
+              disabled={!canWrite}
+              placeholder="you@example.com"
+              className={inputClass}
+            />
+          </div>
+          <button
+            type="submit"
+            formAction={sendTestAction}
+            disabled={!canWrite || sendTestPending}
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
+          >
+            {sendTestPending ? "发送中…" : "发送测试邮件"}
+          </button>
         </div>
       </div>
 
