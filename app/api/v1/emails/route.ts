@@ -10,14 +10,19 @@ export async function POST(request: Request) {
   const apiKey = await authenticateApiKey(request);
   if (!apiKey) return apiKeyUnauthorized();
 
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (contentLength > MAX_BODY_BYTES) {
+  let raw: ArrayBuffer;
+  try {
+    raw = await request.arrayBuffer();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+  if (raw.byteLength > MAX_BODY_BYTES) {
     return NextResponse.json({ error: "Payload too large" }, { status: 413 });
   }
 
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(new TextDecoder().decode(raw));
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
