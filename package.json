@@ -19,7 +19,8 @@
     "test": "vitest run",
     "e2e:send": "tsx scripts/e2e-send.ts",
     "postinstall": "prisma generate",
-    "e2e:retry": "tsx scripts/e2e-retry.ts"
+    "e2e:retry": "tsx scripts/e2e-retry.ts",
+    "smoke:queue": "tsx scripts/smoke-queue.ts"
   },
   "dependencies": {
     "@prisma/adapter-mariadb": "7.10.1",
@@ -35,7 +36,8 @@
     "pino": "^10.4.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "tsx": "4.23.18"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
@@ -53,7 +55,6 @@
     "prisma": "7.10.1",
     "smtp-server": "^3.23.5",
     "tailwindcss": "4.3.3",
-    "tsx": "4.23.18",
     "typescript": "^5",
     "vitest": "^5.1.2"
   },
