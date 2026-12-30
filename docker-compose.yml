@@ -1,6 +1,6 @@
-# Optional local infrastructure for development.
-# If you already run MySQL / RabbitMQ locally, you only need the mailpit service
-# (or any SMTP sink) to test email delivery.
+# Local infrastructure for development and optional app containers.
+# Default: `docker compose up -d mysql rabbitmq mailpit`
+# Full stack: `docker compose --profile app up -d --build web worker`
 services:
   mysql:
     image: mysql:8.4
@@ -42,6 +42,52 @@ services:
       - "1025:1025"
       - "8025:8025"
 
+  web:
+    profiles: ["app"]
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: mysql://root:12345678@mysql:3306/email_service
+      RABBITMQ_URL: amqp://guest:12345678@rabbitmq:5672
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      APP_URL: http://localhost:3000
+    ports:
+      - "3000:3000"
+    volumes:
+      - attachment-data:/app/storage
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  worker:
+    profiles: ["app"]
+    build:
+      context: .
+      target: worker
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: mysql://root:12345678@mysql:3306/email_service
+      RABBITMQ_URL: amqp://guest:12345678@rabbitmq:5672
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+    volumes:
+      - attachment-data:/app/storage
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
 volumes:
   mysql-data:
   rabbitmq-data:
+  attachment-data:
