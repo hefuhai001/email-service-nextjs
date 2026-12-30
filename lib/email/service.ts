@@ -7,7 +7,7 @@ import { getMailProvider } from "@/lib/mailer";
 import { getSmtpConfig } from "@/lib/mailer/config";
 import { renderTemplate, stripHtml, TemplateRenderError } from "@/lib/mailer/render";
 import { publishEmailSend } from "@/lib/queue/publisher";
-import { parseStoredAttachments, saveAttachment, type StoredAttachment } from "@/lib/storage";
+import { deleteAttachment, parseStoredAttachments, saveAttachment, type StoredAttachment } from "@/lib/storage";
 import {
   MAX_ATTACHMENT_SIZE,
   MAX_TOTAL_ATTACHMENT_SIZE,
@@ -220,6 +220,11 @@ export async function submitEmail(
       },
     });
   } catch (err) {
+    await Promise.all(
+      storedAttachments.map((attachment) =>
+        deleteAttachment(attachment.storageKey).catch(() => undefined),
+      ),
+    );
     const code = (err as { code?: string }).code;
     if (code === "P2002" && idempotencyKey) {
       const existing = await prisma.emailMessage.findUnique({ where: { idempotencyKey } });

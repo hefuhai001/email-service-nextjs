@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getEnv } from "@/lib/env";
 
@@ -43,6 +43,15 @@ export async function readAttachment(storageKey: string): Promise<Buffer> {
     throw new Error("Invalid attachment storage key");
   }
   return readFile(fullPath);
+}
+
+export async function deleteAttachment(storageKey: string): Promise<void> {
+  const root = storageRoot();
+  const fullPath = path.resolve(root, storageKey);
+  if (!fullPath.startsWith(root + path.sep)) {
+    throw new Error("Invalid attachment storage key");
+  }
+  await rm(fullPath, { force: true });
 }
 
 export function parseStoredAttachments(raw: unknown): StoredAttachment[] {
