@@ -14,7 +14,13 @@ export async function GET() {
   }
 
   try {
-    checks.rabbitmq = await getQueue().ping();
+    const queue = getQueue();
+    if (queue.isConnected) {
+      checks.rabbitmq = await queue.ping();
+    } else {
+      await queue.connect();
+      checks.rabbitmq = await queue.ping();
+    }
   } catch {
     checks.rabbitmq = false;
   }

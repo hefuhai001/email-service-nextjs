@@ -22,6 +22,7 @@ const envSchema = z.object({
   SMTP_PASS: z.string().optional().default(""),
   MAIL_FROM_EMAIL: z.string().email().default("noreply@example.com"),
   MAIL_FROM_NAME: z.string().default("Email Service"),
+  WEBHOOK_SECRET: z.string().default(""),
 
   STORAGE_DIR: z.string().default("./storage"),
 
