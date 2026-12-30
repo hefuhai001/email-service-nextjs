@@ -17,7 +17,8 @@
     "worker:start": "tsx worker/index.ts",
     "smtp:sink": "tsx scripts/smtp-sink.ts",
     "test": "vitest run",
-    "e2e:send": "tsx scripts/e2e-send.ts"
+    "e2e:send": "tsx scripts/e2e-send.ts",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@prisma/adapter-mariadb": "7.10.1",
