@@ -235,6 +235,67 @@ export async function submitEmail(
   return { message, idempotent: false };
 }
 
+export async function resendEmail(id: string): Promise<EmailMessage> {
+  const original = await prisma.emailMessage.findUnique({ where: { id } });
+  if (!original) {
+    throw new EmailServiceError("Message not found", 404);
+  }
+  const messageId = randomUUID();
+  const originalMetadata =
+    original.metadata && typeof original.metadata === "object" && !Array.isArray(original.metadata)
+      ? (original.metadata as Record<string, unknown>)
+      : {};
+  const created = await prisma.emailMessage.create({
+    data: {
+      id: messageId,
+      templateId: original.templateId,
+      fromName: original.fromName,
+      fromEmail: original.fromEmail,
+      replyTo: original.replyTo,
+      to: original.to as Prisma.InputJsonValue,
+      cc: original.cc ?? undefined,
+      bcc: original.bcc ?? undefined,
+      subject: original.subject,
+      html: original.html,
+      text: original.text,
+      variables: original.variables ?? undefined,
+      attachments: original.attachments ?? undefined,
+      status: "PENDING",
+      priority: original.priority,
+      maxAttempts: getEnv().WORKER_MAX_ATTEMPTS,
+      metadata: { ...originalMetadata, resentFrom: original.id } as Prisma.InputJsonValue,
+      events: {
+        create: { type: "created", detail: { resentFrom: original.id } },
+      },
+    },
+  });
+  await enqueuePendingMessage(created.id, created.priority);
+  return prisma.emailMessage.findUniqueOrThrow({ where: { id: created.id } });
+}
+
+export async function replayFailedEmail(id: string): Promise<EmailMessage> {
+  const existing = await prisma.emailMessage.findUnique({ where: { id } });
+  if (!existing) {
+    throw new EmailServiceError("Message not found", 404);
+  }
+  if (existing.status !== "FAILED") {
+    throw new EmailServiceError(
+      `Only failed messages can be replayed (current status: ${existing.status})`,
+      409,
+    );
+  }
+  const updated = await prisma.emailMessage.updateMany({
+    where: { id, status: "FAILED" },
+    data: { status: "PENDING", attempts: 0, failedAt: null, lastError: null },
+  });
+  if (updated.count === 0) {
+    throw new EmailServiceError("Message state changed, please retry", 409);
+  }
+  await recordEmailEvent(id, "replayed");
+  await enqueuePendingMessage(id, existing.priority);
+  return prisma.emailMessage.findUniqueOrThrow({ where: { id } });
+}
+
 export async function cancelEmail(id: string): Promise<EmailMessage> {
   const existing = await prisma.emailMessage.findUnique({ where: { id } });
   if (!existing) {
@@ -265,6 +326,9 @@ export interface SerializedEmailMessage {
   cc: unknown;
   bcc: unknown;
   subject: string;
+  html: string | null;
+  text: string | null;
+  variables: unknown;
   templateId: string | null;
   attachments: Array<{ id: string; filename: string; contentType: string; size: number }>;
   priority: number;
@@ -299,6 +363,9 @@ export function serializeMessage(
     cc: message.cc ?? [],
     bcc: message.bcc ?? [],
     subject: message.subject,
+    html: message.html,
+    text: message.text,
+    variables: message.variables ?? null,
     templateId: message.templateId,
     attachments: parseStoredAttachments(message.attachments).map(
       ({ id, filename, contentType, size }) => ({ id, filename, contentType, size }),

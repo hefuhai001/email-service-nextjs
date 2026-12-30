@@ -56,8 +56,7 @@ export function classifySmtpError(err: unknown): MailError {
   let retryable = true;
   if (responseCode !== undefined) {
     retryable = responseCode >= 400 && responseCode < 500;
-  }
-  if (code === "EAUTH" || code === "EENVELOPE" || code === "EMESSAGE") {
+  } else if (code === "EAUTH" || code === "EENVELOPE" || code === "EMESSAGE") {
     retryable = false;
   }
   return new MailError(message, {

@@ -262,6 +262,23 @@ export class QueueManager {
     }
   }
 
+  async purgeQueue(queue: string): Promise<number> {
+    await this.ensureConnected();
+    const connection = this.connection;
+    if (!connection) throw new QueueUnavailableError();
+    const channel = await connection.createChannel();
+    try {
+      const result = await channel.purgeQueue(queue);
+      return result.messageCount;
+    } finally {
+      try {
+        await channel.close();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
   async close(): Promise<void> {
     this.closed = true;
     if (this.reconnectTimer) {

@@ -18,7 +18,8 @@
     "smtp:sink": "tsx scripts/smtp-sink.ts",
     "test": "vitest run",
     "e2e:send": "tsx scripts/e2e-send.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "e2e:retry": "tsx scripts/e2e-retry.ts"
   },
   "dependencies": {
     "@prisma/adapter-mariadb": "7.10.1",
